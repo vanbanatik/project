@@ -1,4 +1,6 @@
-def read_parameters(filename="parameters.txt"):
+import numpy as np
+
+def read_parameters(filename="parameters primer.txt"):
 
   start_data = {}
 
@@ -33,12 +35,8 @@ def read_parameters(filename="parameters.txt"):
   try:
     profile_length = float(start_data["profile_length"])
     num_layers = int(start_data["num_layers"])
-    depths = [
-        float(x.strip()) for x in start_data["depths"].split(",") if x.strip()
-    ]
-    velocities = [
-        float(x.strip()) for x in start_data["velocities"].split(",") if x.strip()
-    ]
+    depths = [float(x.strip()) for x in start_data["depths"].split(",") if x.strip()]
+    velocities = [float(x.strip()) for x in start_data["velocities"].split(",") if x.strip()]
   except ValueError as e:
     raise ValueError(
         f"Ошибка преобразования чисел в файле '{filename}': {e}"
@@ -91,7 +89,7 @@ def read_parameters(filename="parameters.txt"):
 # Пример использования для дальнейших пунктов задачи
 if __name__ == "__main__":
   try:
-    params = read_parameters("parameters.txt")
+    params = read_parameters("parameters primer.txt")
 
     L = params["profile_length"]
     N = params["num_layers"]
@@ -102,7 +100,83 @@ if __name__ == "__main__":
     print(f" Длина профиля: {L} м")
     print(f"  Количество слоёв: {N}")
     print(f"  Глубины границ: {H} м")
-    print(f"  Скорости в слоях: {V} м/с")
+    print(f"  Скорости в слоях: {V} м/c")
 
   except Exception as error:
     print(f"Ошибка при чтении параметров: {error}")
+
+#дальше пока неготовый код
+def calculate_head_wave_points(params):
+  """Рассчитывает координаты X точек головления для каждой границы."""
+  num_layers = params["num_layers"]
+  depths = np.array(params["depths"], dtype=float)
+  velocities = np.array(params["velocities"], dtype=float)
+
+  # Вычисляем мощности (толщины) слоёв h_i из глубин залегания границ
+  # np.diff вычисляет разности: [depths[0] - 0, depths[1] - depths[0], ...]
+  moshnost = np.diff(depths, prepend=0.0)
+  head_points = []
+
+  # m — номер границы (от 1 до num_layers)
+  for m in range(1, num_layers + 1):
+    v_podstilka = velocities[m]  # Скорость в подстилающем m-м слое
+    v_upper = velocities[:m]  # Массив скоростей во всех вышележащих слоях
+    h_upper = moshnost[:m]  # Массив мощностей всех вышележащих слоёв
+
+    sin_alpha = v_upper / v_podstilka
+    if np.any(sin_alpha >= 1.0):
+      head_points.append(None)
+    else:
+      tan_alpha = sin_alpha/ np.sqrt(1.0-sin_alpha)
+      x_nm = 2.0 * np.sum(h_upper * tan_alpha)
+      head_points.append(float(x_nm))
+  return head_points
+  
+def calculate_hodographs(params, head_points, num_points=500):
+  profile_length = params["profile_length"]
+  num_layers = params["num_layers"]
+  depths = np.array(params["depths"], dtype=float)
+  velocities = np.array(params["velocities"], dtype=float)
+  moshnost = np.diff(depths, prepend=0.0)
+  if len(head_points) < num_layers:
+    raise ValueError(
+        f"Ожидалось {num_layers} точек головления, но получено"
+        f" {len(head_points)}: {head_points}")
+
+  # Массив x-ов от 0 до L:
+  x=np.linspace(0.0,profile_length,num_points)
+  # Годограф прямой волны:
+  h_s_w = x / velocities[0]
+  # Годографы головных волн:
+  head_hodographs = []
+  for m in range(1, num_layers+1):
+    x_nm = head_points[m-1]
+  # Условия если точки не существует 
+  # Или она за пределами profile_length
+    if x_nm is None or x_nm > profile_length:
+      head_hodographs.append(None)
+      continue
+# По порядку: 1-ое - скорость волны под m-ым слоем
+# 2-ое - скорости во всех слоях над m-ым слоем
+# 3-е - мощности всех слоев над m-ым
+  v_podstilka = velocities[m]
+  v_upper = velocities[:m]
+  h_upper = moshnost[:m]
+  sin_alpha = v_upper/v_podstilka
+  cos_alpha = np.sqrt(1.0 - sin_alpha**2)
+  # Время на нулевом удалении
+  t_0m = 2.0 *np.sum((h_upper * cos_alpha) /v_upper)
+  return {"x": x, "direct": h_s_w, "head_waves":head_hodographs}
+
+params = read_parameters("parameters primer.txt")
+x_golovleniya = calculate_head_wave_points(params)
+hodographs = calculate_hodographs(params, x_golovleniya)
+print (f'Прямая волна в начале профиля: t(0) = {hodographs['direct'][0]}, с')
+print(f'Время прихода прямой волны в конце профиля: t(L) = {hodographs['direct'][-1]}, с')
+m = 1
+for x_val in x_golovleniya:
+  if x_val is not None:
+    print(f"  Граница {m}: X_N{m} = {x_val:.2f} м")
+  else:
+    print(f"  Граница {m}: головная волна не образуется")
+  m += 1
