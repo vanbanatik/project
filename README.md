@@ -1,4 +1,4 @@
-# project
+# Годографы
 # вводить данные в файл parameters.txt
 # пример для ввода в файле parameters_primer.txt
 ## Установка и запуск
