@@ -5,6 +5,10 @@ __pycache__/
 
 # C extensions
 *.so
+#By_me
+ .venv/ 
+__pycache__/
+.vscode/
 
 # Distribution / packaging
 .Python
