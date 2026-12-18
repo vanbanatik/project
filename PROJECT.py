@@ -27,7 +27,7 @@ def read_parameters(filename="parameters primer.txt"):
         f"Файл '{filename}' не найден. Создайте файл в папке перед запуском.") from e
 
   # Проверяем наличие всех обязательных ключей
-  list_of_keys = ["profile_length", "num_layers", "depths", "velocities"]
+  list_of_keys = ["profile_length", "n_sloev", "depths", "velocities"]
   for key in list_of_keys:
     if key not in start_data:
       raise KeyError(f"Внутри файла '{filename}' отсутствует обязательный параметр: '{key}'.")
@@ -35,7 +35,7 @@ def read_parameters(filename="parameters primer.txt"):
   # Преобразуем значения
   try:
     profile_length = float(start_data["profile_length"])
-    num_layers = int(start_data["num_layers"])
+    n_sloev = int(start_data["n_sloev"])
     depths = []
     for x in start_data["depths"].split(","):
       if x.strip():
@@ -55,13 +55,13 @@ def read_parameters(filename="parameters primer.txt"):
   if profile_length <= 0:
     raise ValueError("Длина профиля (profile_length) должна быть больше 0.")
 
-  if not (1 <= num_layers <= 3):
-    raise ValueError("Количество слоёв (num_layers) должно быть от 1 до 3.")
+  if not (1 <= n_sloev <= 3):
+    raise ValueError("Количество слоёв (n_sloev) должно быть от 1 до 3.")
 
-  if len(depths) != num_layers:
+  if len(depths) != n_sloev:
     raise ValueError(
         f"Количество глубин ({len(depths)}) должно совпадатьс количеством"
-        f" слоёв ({num_layers})."
+        f" слоёв ({n_sloev})."
     )
 
   if any(d <= 0 for d in depths):
@@ -72,10 +72,10 @@ def read_parameters(filename="parameters primer.txt"):
         "Глубины границ должны возрастать"
     )
 
-  if len(velocities) != num_layers + 1:
+  if len(velocities) != n_sloev + 1:
     raise ValueError(
         f"Количество скоростей ({len(velocities)}) должно быть равно"
-        f" num_layers + 1 ({num_layers + 1})."
+        f" n_sloev + 1 ({n_sloev + 1})."
     )
 
   if any(v <= 0 for v in velocities):
@@ -89,13 +89,13 @@ def read_parameters(filename="parameters primer.txt"):
 
   return {
       "profile_length": profile_length,
-      "num_layers": num_layers,
+      "n_sloev": n_sloev,
       "depths": depths,
       "velocities": velocities,}
 
 def calculate_head_wave_points(params):
 #Рассчитывает координаты X точек головления для каждой границы
-  num_layers = params["num_layers"]
+  n_sloev = params["n_sloev"]
   depths = np.array(params["depths"], dtype=float)
   velocities = np.array(params["velocities"], dtype=float)
 
@@ -104,8 +104,8 @@ def calculate_head_wave_points(params):
   moshnost = np.diff(depths, prepend=0.0)
   head_points = []
 
-  # m — номер границы (от 1 до num_layers)
-  for m in range(1, num_layers + 1):
+  # m — номер границы (от 1 до n_sloev)
+  for m in range(1, n_sloev + 1):
     v_podstilka = velocities[m]  # Скорость в подстилающем m-м слое
     v_upper = velocities[:m]  # Массив скоростей во всех вышележащих слоях
     h_upper = moshnost[:m]  # Массив мощностей всех вышележащих слоёв
@@ -121,7 +121,7 @@ def calculate_head_wave_points(params):
   
 def calculate_hodographs(params, head_points, num_points=500):
   profile_length = params["profile_length"]
-  num_layers = params["num_layers"]
+  n_sloev = params["n_sloev"]
   depths = np.array(params["depths"], dtype=float)
   velocities = np.array(params["velocities"], dtype=float)
   moshnost = np.diff(depths, prepend=0.0)
@@ -132,7 +132,7 @@ def calculate_hodographs(params, head_points, num_points=500):
   # Годографы головных волн:
   head_hodographs = []
 
-  for m in range(1, num_layers + 1):
+  for m in range(1, n_sloev + 1):
     x_nm = head_points[m - 1]
 # Условия если точки не существует 
 # Или она за пределами profile_length
